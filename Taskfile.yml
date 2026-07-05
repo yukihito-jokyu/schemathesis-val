@@ -15,6 +15,7 @@ vars:
   SCHEMATHESIS_REPORT_DIR: schemathesis-report
   ALLURE_RESULTS_DIR: schemathesis-report/allure-results
   ALLURE_HTML_DIR: schemathesis-report/allure-html
+  TRACE_COVERAGE_HTML: schemathesis-report/schema-coverage.html
   REPORT_PORT: 8082
 
 tasks:
@@ -29,12 +30,13 @@ tasks:
       - go run ./cmd/api
 
   setup:
-    desc: Python仮想環境を作成し schemathesis と Allure 連携をインストール
+    desc: Python仮想環境を作成し schemathesis / TraceCov / Allure 連携をインストール
     cmds:
       - python3 -m venv .venv
-      - .venv/bin/pip install schemathesis allure-python-commons
+      - .venv/bin/pip install schemathesis tracecov allure-python-commons
     status:
       - test -f .venv/bin/schemathesis
+      - .venv/bin/python -c "import tracecov"
       - .venv/bin/python -c "import allure_commons"
 
   test:
@@ -64,12 +66,14 @@ tasks:
       - task: test:stateful
 
   test:coverage:
-    desc: Schemathesis の実行結果を Allure HTML とカバレッジHTMLで可視化
+    desc: Schemathesis の実行結果を Allure HTML / TraceCov / カバレッジHTMLで可視化
     deps: [setup]
     cmds:
       - mkdir -p {{.SCHEMATHESIS_REPORT_DIR}}
       - allure --version
       - cmd: >-
+          SCHEMATHESIS_HOOKS=schemathesis_hooks
+          SCHEMATHESIS_COVERAGE_REPORT_HTML_PATH={{.TRACE_COVERAGE_HTML}}
           {{.SCHEMATHESIS}} run openapi.yaml
           --url {{.API_URL}}
           --report=allure,har,ndjson,junit
@@ -87,6 +91,21 @@ tasks:
         --output {{.SCHEMATHESIS_REPORT_DIR}}/coverage.html
       - echo "Generated {{.ALLURE_HTML_DIR}}/index.html"
       - echo "Generated {{.SCHEMATHESIS_REPORT_DIR}}/coverage.html"
+      - echo "Generated {{.TRACE_COVERAGE_HTML}}"
+
+  test:tracecov:
+    desc: TraceCov でスキーマ制約カバレッジを可視化
+    deps: [setup]
+    cmds:
+      - mkdir -p {{.SCHEMATHESIS_REPORT_DIR}}
+      - cmd: >-
+          SCHEMATHESIS_HOOKS=schemathesis_hooks
+          SCHEMATHESIS_COVERAGE_REPORT_HTML_PATH={{.TRACE_COVERAGE_HTML}}
+          {{.SCHEMATHESIS}} run openapi.yaml
+          --url {{.API_URL}}
+          --continue-on-failure
+        ignore_error: true
+      - echo "Generated {{.TRACE_COVERAGE_HTML}}"
 
   report:serve:
     desc: 生成済みレポートを HTTP サーバーで表示
@@ -94,6 +113,7 @@ tasks:
     cmds:
       - echo "Allure  http://localhost:{{.REPORT_PORT}}/allure-html/"
       - echo "Coverage http://localhost:{{.REPORT_PORT}}/coverage.html"
+      - echo "TraceCov http://localhost:{{.REPORT_PORT}}/schema-coverage.html"
       - python3 -m http.server {{.REPORT_PORT}}
 
   openapi:html:generate:

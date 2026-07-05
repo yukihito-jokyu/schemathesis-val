@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Schemathesisのテストケース生成ロジック</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #1d242d;
+        --muted: #5b6673;
+        --line: #d8dee6;
+        --panel: #ffffff;
+        --wash: #f4f7fb;
+        --blue: #1463b8;
+        --green: #25734b;
+        --amber: #95610c;
+        --red: #a53a32;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--wash);
+        color: var(--ink);
+        font-family:
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        line-height: 1.75;
+      }
+
+      header {
+        border-bottom: 1px solid var(--line);
+        background: #ffffff;
+      }
+
+      main,
+      .header-inner {
+        width: min(1080px, calc(100% - 32px));
+        margin: 0 auto;
+      }
+
+      .header-inner {
+        padding: 48px 0 32px;
+      }
+
+      .eyebrow {
+        margin: 0 0 8px;
+        color: var(--blue);
+        font-size: 0.9rem;
+        font-weight: 700;
+      }
+
+      h1 {
+        max-width: 880px;
+        margin: 0;
+        font-size: clamp(2rem, 5vw, 3.8rem);
+        line-height: 1.15;
+        letter-spacing: 0;
+      }
+
+      .lead {
+        max-width: 820px;
+        margin: 20px 0 0;
+        color: var(--muted);
+        font-size: 1.08rem;
+      }
+
+      main {
+        padding: 28px 0 56px;
+      }
+
+      section {
+        margin: 24px 0;
+        padding: 28px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel);
+      }
+
+      h2 {
+        margin: 0 0 14px;
+        font-size: 1.55rem;
+        line-height: 1.35;
+      }
+
+      h3 {
+        margin: 22px 0 8px;
+        font-size: 1.05rem;
+      }
+
+      p {
+        margin: 0 0 12px;
+      }
+
+      ul,
+      ol {
+        padding-left: 1.35rem;
+      }
+
+      li {
+        margin: 8px 0;
+      }
+
+      code {
+        padding: 0.1rem 0.35rem;
+        border-radius: 4px;
+        background: #eef2f7;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.92em;
+      }
+
+      pre {
+        overflow-x: auto;
+        margin: 14px 0 0;
+        padding: 16px;
+        border-radius: 8px;
+        background: #202733;
+        color: #f5f7fb;
+        line-height: 1.55;
+      }
+
+      pre code {
+        padding: 0;
+        background: transparent;
+        color: inherit;
+      }
+
+      .summary {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .note {
+        padding: 16px;
+        border: 1px solid var(--line);
+        border-left: 5px solid var(--blue);
+        border-radius: 8px;
+        background: #f9fbff;
+      }
+
+      .note strong {
+        display: block;
+        margin-bottom: 4px;
+      }
+
+      .pipeline {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 16px;
+      }
+
+      .step {
+        min-height: 168px;
+        padding: 18px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #fbfcfe;
+      }
+
+      .step-number {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        margin-bottom: 10px;
+        border-radius: 50%;
+        background: var(--blue);
+        color: #ffffff;
+        font-weight: 700;
+      }
+
+      .tag {
+        display: inline-block;
+        margin: 4px 6px 4px 0;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: #eef2f7;
+        color: #344052;
+        font-size: 0.88rem;
+        font-weight: 700;
+      }
+
+      .compare {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .good {
+        border-left-color: var(--green);
+      }
+
+      .bad {
+        border-left-color: var(--red);
+      }
+
+      .warn {
+        border-left-color: var(--amber);
+      }
+
+      .source-list a {
+        color: var(--blue);
+        overflow-wrap: anywhere;
+      }
+
+      @media (max-width: 820px) {
+        .summary,
+        .pipeline,
+        .compare {
+          grid-template-columns: 1fr;
+        }
+
+        section {
+          padding: 22px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="header-inner">
+        <p class="eyebrow">初学者向け解説</p>
+        <h1>Schemathesisはどうやってテストケースを作るのか</h1>
+        <p class="lead">
+          公式ドキュメントの説明をもとに、OpenAPIやGraphQLのスキーマからHTTPリクエストのテストケースが作られる流れを、APIテストに慣れていない人向けに整理します。
+        </p>
+      </div>
+    </header>
+
+    <main>
+      <section>
+        <h2>最初に結論</h2>
+        <div class="summary">
+          <div class="note">
+            <strong>1. スキーマを読む</strong>
+            <p>エンドポイント、HTTPメソッド、パラメータ、リクエストボディ、型、制約を読み取ります。</p>
+          </div>
+          <div class="note">
+            <strong>2. 値を生成する</strong>
+            <p>Hypothesisというproperty-based testingの仕組みを使い、スキーマに合う値や、あえて外れる値を作ります。</p>
+          </div>
+          <div class="note">
+            <strong>3. HTTPリクエストにする</strong>
+            <p>生成した値をJSON、XML、フォームなどの形式に変換し、実際にAPIへ送るテストケースにします。</p>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>公式が説明している基本構造</h2>
+        <p>
+          Schemathesisは、OpenAPIまたはGraphQLのスキーマからproperty-based testを自動生成します。公式ドキュメントでは、値の生成は主に次の階層で動くと説明されています。
+        </p>
+        <ol>
+          <li><strong>Hypothesis</strong>: 文字列、整数、オブジェクトなどの基本的な値を作る土台。</li>
+          <li><strong>hypothesis-jsonschema / hypothesis-graphql</strong>: JSON SchemaやGraphQLの定義をHypothesisの生成ルールに変換する層。</li>
+          <li><strong>Schemathesis</strong>: 生成した値をAPI操作ごとのHTTPリクエストにし、レスポンス検証や状態つきテストまで行う層。</li>
+        </ol>
+        <p>
+          つまり、Schemathesisは「適当にランダムな値を投げるだけ」のツールではありません。API仕様書に書かれた型や制約を読み、その範囲を意識して値を作ります。
+        </p>
+      </section>
+
+      <section>
+        <h2>4つの生成フェーズ</h2>
+        <p>公式ドキュメントでは、テストデータ生成は大きく4つのフェーズで説明されています。</p>
+        <div class="pipeline">
+          <article class="step">
+            <span class="step-number">1</span>
+            <h3>Examples</h3>
+            <p>スキーマに書かれた<code>example</code>や<code>examples</code>を使います。不足している値は、スキーマに合う最小限の値で補います。</p>
+          </article>
+          <article class="step">
+            <span class="step-number">2</span>
+            <h3>Coverage</h3>
+            <p>境界値を重点的に作ります。たとえば文字列長が2〜10なら、1、2、3、9、10、11文字のような値を試します。</p>
+          </article>
+          <article class="step">
+            <span class="step-number">3</span>
+            <h3>Fuzzing</h3>
+            <p>スキーマ制約にもとづくランダムな値を作ります。Hypothesisが「面白い」と判断する端の値や変わった値も探索します。</p>
+          </article>
+          <article class="step">
+            <span class="step-number">4</span>
+            <h3>Stateful</h3>
+            <p>操作同士のつながりを使います。例: <code>POST /users</code>で作ったIDを、次の<code>GET /users/{id}</code>に使います。</p>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <h2>正しい値と、あえて間違った値の両方を作る</h2>
+        <p>公式ドキュメントでは、デフォルトではpositive testingとnegative testingの両方が有効だと説明されています。</p>
+        <div class="compare">
+          <div class="note good">
+            <strong>Positive testing</strong>
+            <p>スキーマ上、APIが受け付けるべき値を生成します。</p>
+            <p><span class="tag">例</span><code>type: string</code>、<code>minLength: 3</code>なら<code>"abc"</code>や<code>"hello"</code>。</p>
+          </div>
+          <div class="note bad">
+            <strong>Negative testing</strong>
+            <p>スキーマ上、APIが拒否すべき値を生成します。公式説明では、スキーマを変形して無効なデータを作るとされています。</p>
+            <p><span class="tag">例</span><code>minLength: 3</code>なのに<code>""</code>、<code>"ab"</code>、<code>42</code>など。</p>
+          </div>
+        </div>
+        <p>
+          初学者向けに言うと、「正しい注文をしたら成功するか」と「変な注文をしたらきちんと断れるか」の両方を自動で試す、ということです。
+        </p>
+      </section>
+
+      <section>
+        <h2>具体例: limitパラメータ</h2>
+        <p>次のようなAPI仕様があるとします。</p>
+        <pre><code>parameters:
+  - name: limit
+    in: query
+    schema:
+      type: integer
+      minimum: 1
+      maximum: 100
+      examples: [10, 50]</code></pre>
+        <p>Schemathesisは、たとえば次のような考え方でテストケースを作ります。</p>
+        <ul>
+          <li><strong>Examples</strong>: 仕様に書かれた<code>10</code>と<code>50</code>を使う。</li>
+          <li><strong>Coverage</strong>: 境界付近の<code>0</code>、<code>1</code>、<code>2</code>、<code>99</code>、<code>100</code>、<code>101</code>を試す。</li>
+          <li><strong>Fuzzing</strong>: <code>37</code>、<code>84</code>など、制約内外のさまざまな値を探索する。</li>
+          <li><strong>Negative</strong>: 文字列、空配列、上限超過など、APIが拒否すべき値も作る。</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>レスポンスから学習する</h2>
+        <p>
+          OpenAPIでは、Schemathesisは実行中にサーバーのレスポンスを見て、後続のテストケース生成に反映します。公式ではこれをadaptive testingとして説明しています。
+        </p>
+        <ul>
+          <li>サーバーのエラー応答から、必須項目、形式、範囲、enum、型の不一致などの制約を推測する。</li>
+          <li>成功レスポンスからIDなどの実在する値を集め、後のリクエストで再利用する。</li>
+          <li>401や403から認証が必要そうな操作を推測し、設定済みの認証情報を使う。</li>
+          <li>有益な結果が出にくい操作への配分を下げ、別の操作にテスト予算を回す。</li>
+        </ul>
+        <div class="note warn">
+          <strong>注意</strong>
+          <p>この学習の詳細な閾値はリリースによって変わる可能性がある、と公式ドキュメントは説明しています。考え方としては「実行しながら、次に試す値を少し賢くする」と理解すると十分です。</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>失敗したら最小ケースへ縮める</h2>
+        <p>
+          SchemathesisはHypothesisの仕組みにより、失敗を見つけたあと、その失敗を再現できるだけ小さい入力へ縮めます。これをshrinkingと呼びます。
+        </p>
+        <pre><code>失敗を見つけた最初の入力:
+{"name": "Very long user name", "age": 42, "metadata": {"debug": true}}
+
+縮小後:
+{"name": "a", "age": 42}</code></pre>
+        <p>
+          これにより、開発者は「何が原因で落ちたのか」を読み取りやすくなります。
+        </p>
+      </section>
+
+      <section>
+        <h2>何件くらい生成されるのか</h2>
+        <p>
+          公式ドキュメントでは、短い答えとして「1操作あたり最大<code>--max-examples</code>件、デフォルトは100件。ただし実際は少ないことも多い」と説明されています。
+        </p>
+        <ul>
+          <li>enumの候補が2個しかなければ、作れる値も限られる。</li>
+          <li>Examplesフェーズは、スキーマに書かれた例の数に依存する。</li>
+          <li>Coverageフェーズは、制約から決まる境界値の数に依存する。</li>
+          <li>失敗時のshrinkingでは、追加の試行が発生することがある。</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>一言でまとめると</h2>
+        <p>
+          Schemathesisのテストケース生成は、スキーマを読み、Hypothesisの生成戦略に変換し、例・境界値・ランダム値・状態つきの流れを組み合わせてHTTPリクエストを作る仕組みです。
+          さらに、正しい値だけでなく間違った値も作り、失敗時は再現しやすい小さなケースに縮めます。
+        </p>
+      </section>
+
+      <section>
+        <h2>参照した公式情報</h2>
+        <ul class="source-list">
+          <li><a href="https://schemathesis.readthedocs.io/en/stable/explanations/data-generation/">Understanding Data Generation - Schemathesis</a></li>
+          <li><a href="https://schemathesis.readthedocs.io/en/stable/explanations/adaptive-testing/">Adaptive Testing - Schemathesis</a></li>
+          <li><a href="https://schemathesis.readthedocs.io/en/stable/explanations/examples/">Examples in API Schemas - Schemathesis</a></li>
+          <li><a href="https://schemathesis.readthedocs.io/en/stable/explanations/stateful/">Understanding Stateful Testing - Schemathesis</a></li>
+          <li><a href="https://schemathesis.readthedocs.io/en/stable/guides/hypothesis-strategies/">Hypothesis Strategies - Schemathesis</a></li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>

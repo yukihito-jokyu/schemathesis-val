@@ -93,15 +93,16 @@ schemathesis run openapi.yaml --url http://localhost:8080 --stateful=links
 | コマンド | 説明 |
 |---|---|
 | `task test:all` | 上記3つ（test → test:auth → test:stateful）を順番に実行 |
-| `task test:coverage` | Schemathesis の実行結果を Allure HTML とカバレッジ HTML で可視化 |
+| `task test:coverage` | Schemathesis の実行結果を Allure HTML / TraceCov / カバレッジ HTML で可視化 |
+| `task test:tracecov` | TraceCov でスキーマ制約カバレッジ HTML を生成 |
 | `task report:serve` | 生成済みレポートを HTTP サーバーで表示 |
 | `task lint` | `go vet` による静的解析 |
 | `task fmt` | `gofmt` によるコード整形 |
 | `task clean` | `.schemathesis`, `.hypothesis` キャッシュを削除 |
 
-### `task test:coverage` — Allure HTML / カバレッジ可視化
+### `task test:coverage` — Allure HTML / TraceCov / カバレッジ可視化
 
-Schemathesis の Allure / HAR / NDJSON / JUnit レポートを出力し、Allure CLI で静的 HTML を生成します。あわせて、`openapi.yaml` の各 operation が実際に実行されたかを確認するカバレッジ HTML も生成します。
+Schemathesis の Allure / HAR / NDJSON / JUnit レポートを出力し、Allure CLI で静的 HTML を生成します。あわせて、`openapi.yaml` の各 operation が実際に実行されたかを確認するカバレッジ HTML と、TraceCov によるスキーマ制約カバレッジ HTML を生成します。
 
 ```
 task test:coverage
@@ -132,6 +133,7 @@ brew install openjdk
 | `schemathesis-report/allure-html/index.html` | Allure の静的 HTML レポート |
 | `schemathesis-report/allure-results/` | Allure HTML の元になる実行結果 |
 | `schemathesis-report/coverage.html` | operation ごとの実行有無、リクエスト数、観測ステータス、OpenAPI 上の制約を一覧表示 |
+| `schemathesis-report/schema-coverage.html` | TraceCov による parameters / keywords / examples / responses のスキーマ制約カバレッジ |
 | `schemathesis-report/schemathesis.har` | 実際に送受信された HTTP リクエスト / レスポンス |
 | `schemathesis-report/schemathesis.ndjson` | Schemathesis の実行イベントログ |
 | `schemathesis-report/junit.xml` | CI 連携用の JUnit レポート |
@@ -148,9 +150,16 @@ task report:serve
 |---|---|
 | `http://localhost:8082/allure-html/` | Allure レポート |
 | `http://localhost:8082/coverage.html` | API operation カバレッジ |
+| `http://localhost:8082/schema-coverage.html` | TraceCov スキーマ制約カバレッジ |
 
 > [!NOTE]
 > これは Go のソースコードカバレッジではなく、`openapi.yaml` に定義された API operation が Schemathesis によってどの程度実行されたかを示すカバレッジです。
+
+TraceCov だけを生成する場合は次を実行してください。
+
+```
+task test:tracecov
+```
 
 ## プロジェクト構成
 
